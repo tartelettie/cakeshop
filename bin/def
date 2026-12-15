@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# def NAME  : 선언 위치 찾기 (Kotlin, Java, TS/JS)
+# refs NAME : 이름이 쓰인 곳 찾기
+# 번호를 고르면 그 줄을 연다. DEF_OPEN으로 여는 방식을 바꿀 수 있다.
+#   기본: less 로 해당 줄에서 열기
+#   예:   export DEF_OPEN='code -g {file}:{line}'
+#         export DEF_OPEN='nano +{line} {file}'
+# -p : 목록만 출력하고 고르지 않음
+set -euo pipefail
+
+mode=def
+[[ $(basename "$0") == refs ]] && mode=refs
+
+print_only=0
+if [[ ${1:-} == -p ]]; then print_only=1; shift; fi
+if [[ $# -lt 1 ]]; then
+  echo "사용법: $(basename "$0") [-p] 이름  (예: $(basename "$0") ProblemService)" >&2
+  exit 2
+fi
+
+name=${1##*.}   # Foo.bar 로 넣으면 bar 를 찾는다
+root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+cd "$root"
+
+globs=(-g '*.kt' -g '*.kts' -g '*.java' -g '*.ts' -g '*.tsx' -g '*.js' -g '*.jsx' -g '*.mjs' -g '*.sql')
+
+if [[ $mode == def ]]; then
+  kw='(class|interface|object|fun|val|var|typealias|record|enum|function\*?|type|const|let)'
+  pat="\\b${kw}\\s+(<[^>]*>\\s*)?([A-Za-z0-9_.<>?, ]+\\.)?${name}\\b"
+  # 클래스·객체 메서드 (TS): 줄 앞 공백 + 수식어 + 이름(
+  pat2="^\\s*((export|public|private|protected|static|async|readonly|override|abstract|get|set)\\s+)*${name}\\s*(<[^>]*>)?\\s*\\("
+  mapfile -t hits < <(rg -n --no-heading --color=never "${globs[@]}" -e "$pat" -e "$pat2" -- . 2>/dev/null \
+    | grep -vE ':[0-9]+:\s*(//|\*|/\*|#)' | grep -vE ':[0-9]+:\s*(if|for|while|switch|return)\b' || true)
+else
+  mapfile -t hits < <(rg -n -w --no-heading --color=never "${globs[@]}" -e "$name" -- . 2>/dev/null || true)
+fi
+
+if [[ ${#hits[@]} -eq 0 ]]; then
+  echo "'$name' 결과 없음 ($root)" >&2
+  exit 1
+fi
+
+b=$'\e[1m'; d=$'\e[2m'; c=$'\e[36m'; r=$'\e[0m'
+[[ -t 1 ]] || { b=; d=; c=; r=; }
+
+limit=60
+for i in "${!hits[@]}"; do
+  (( i >= limit )) && { echo "${d}... 외 $(( ${#hits[@]} - limit ))건 (더 좁은 이름으로 검색)${r}"; break; }
+  IFS=: read -r f l text <<<"${hits[$i]}"
+  f=${f#./}
+  text=$(sed -E 's/^\s+//' <<<"$text" | cut -c1-120)
+  printf '%s%3d%s  %s%s:%s%s  %s\n' "$b" $((i + 1)) "$r" "$c" "$f" "$l" "$r" "$text"
+done
+
+(( print_only )) && exit 0
+[[ -t 0 && -t 1 ]] || exit 0
+
+if [[ ${#hits[@]} -eq 1 ]]; then
+  sel=1
+else
+  read -r -p "열 번호 (Enter=취소): " sel </dev/tty
+  [[ -z $sel ]] && exit 0
+fi
+[[ $sel =~ ^[0-9]+$ ]] && (( sel >= 1 && sel <= ${#hits[@]} )) || { echo "잘못된 번호" >&2; exit 1; }
+
+IFS=: read -r f l _ <<<"${hits[$((sel - 1))]}"
+f=${f#./}
+if [[ -n ${DEF_OPEN:-} ]]; then
+  cmd=${DEF_OPEN//\{file\}/$root/$f}
+  cmd=${cmd//\{line\}/$l}
+  eval "$cmd"
+else
+  less -N -j.3 "+${l}g" "$f"
+fi

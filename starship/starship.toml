@@ -1,0 +1,49 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+add_newline = true
+command_timeout = 1500
+format = '$directory$git_branch$git_status$java$kotlin$nodejs$python$rust$golang$dotnet$php$ruby$cmd_duration$line_break$character'
+[directory]
+truncation_length = 3
+truncate_to_repo = false
+read_only = ' read-only'
+[git_branch]
+symbol = 'git '
+format = '[$symbol$branch(:$remote_branch)]($style) '
+[git_status]
+format = '([$all_status$ahead_behind]($style) )'
+conflicted = 'conflicted:$count '
+ahead = 'ahead:$count '
+behind = 'behind:$count '
+diverged = 'diverged ahead:$ahead_count behind:$behind_count '
+up_to_date = ''
+untracked = 'untracked:$count '
+stashed = 'stashed:$count '
+modified = 'modified:$count '
+staged = 'staged:$count '
+renamed = 'renamed:$count '
+deleted = 'deleted:$count '
+typechanged = 'typechanged:$count '
+[java]
+symbol = 'Java '
+[kotlin]
+symbol = 'Kotlin '
+[nodejs]
+symbol = 'Node '
+[python]
+symbol = 'Python '
+[rust]
+symbol = 'Rust '
+[golang]
+symbol = 'Go '
+[dotnet]
+symbol = '.NET '
+[php]
+symbol = 'PHP '
+[ruby]
+symbol = 'Ruby '
+[cmd_duration]
+min_time = 2000
+format = '[took $duration]($style) '
+[character]
+success_symbol = '[>](bold green)'
+error_symbol = '[error >](bold red)'
